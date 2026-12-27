@@ -515,7 +515,7 @@ def input_parser():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("date", type=str, nargs="?",
-                        help="The date in YYYY-MM-DD format")
+                        help="A date (YYYY-MM-DD) or a time (HH:MM) for today")
     parser.add_argument("time", type=str, nargs="?", default="00:00",
                         help="The time in HH:MM format (if not provided, \
                         defaults to 00:00)")
@@ -524,6 +524,10 @@ def input_parser():
     parser.add_argument("-o", "--tozone", type=str, help="Add the timezone if you know \
                         what it is")
     input_args = parser.parse_args()
+
+    # Accept "-t HH:MM" on its own as a local time, not a timezone name.
+    if input_args.date is None and re.fullmatch(r"\d{1,2}:\d{2}", input_args.timezone or ""):
+        input_args.date, input_args.timezone = input_args.timezone, None
 
     return input_args
 
@@ -606,41 +610,29 @@ def find_from_date(args):
         except ValueError as e:
             print(f"Warning: {e}")
     
-    # Check if user provided time-only without date (e.g., just "09:00")
-    is_time_only = args.date and re.match(r'(\d{1,2}):?(\d{2})?\s*(am|pm)?$', args.date, re.IGNORECASE)
-    
+    time_only = re.fullmatch(r"(\d{1,2})(?::?(\d{2}))?\s*(am|pm)?", args.date or "", re.I)
+
     if args.date is None:
         # No date provided, use current datetime
         from_date = datetime.now().replace(second=0, microsecond=0)
-        
-    elif is_time_only:
-        # Time-only input like "09:00" - parse time and use current date
-        now = datetime.now().replace(second=0, microsecond=0)
-        if args.date:
-            time_match = re.match(r'(\d{1,2}):?(\d{2})?\s*(am|pm)?$', args.date, re.IGNORECASE)
-            if time_match:
-                hour = int(time_match.group(1))
-                minute = int(time_match.group(2)) if time_match.group(2) else 0
-                
-                ampm = time_match.group(3)
-                if ampm:
-                    ampm_lower = ampm.lower()
-                    if ampm_lower == 'p' and hour != 12:
-                        hour += 12
-                    elif ampm_lower == 'a' and hour == 12:
-                        hour = 0
-                
-                if 0 <= hour <= 23:
-                    from_date = now.replace(hour=hour, minute=minute)
-                    # Create DateExtractor with timezone if provided
-                    if tz:
-                        insert_date = DateExtractor(from_date, "%Y-%m-%d %H:%M", tz)
-                        from_date = insert_date.pass_dataobject()
-                else:
-                    from_date = now
-        else:
-            from_date = now
-            
+
+    elif time_only:
+        hour = int(time_only.group(1))
+        minute = int(time_only.group(2) or 0)
+        period = time_only.group(3)
+        if hour > 23 or minute > 59 or (period and not 1 <= hour <= 12):
+            raise SystemExit(f"Invalid time: {args.date}")
+        if period:
+            hour = hour % 12 + (12 if period.lower() == "pm" else 0)
+
+        # Pick today in the input timezone, then localize the requested
+        # wall time separately since its UTC offset may differ from now.
+        source_tz = tz or timezone(tz_local)
+        today = datetime.now(source_tz).date()
+        print(f"Warning: No date supplied, assuming {today} in {source_tz}.")
+        local_time = datetime(today.year, today.month, today.day, hour, minute)
+        from_date = DateExtractor(local_time, tz=source_tz).pass_dataobject()
+
     else:
         # Full date input like "2023-10-28" or "2023-10-28 15:00"
         try:

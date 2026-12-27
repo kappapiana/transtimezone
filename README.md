@@ -47,9 +47,11 @@ If you just want to use your current one, omit the flag and avoid entering
 anything when prompted: the script will use the local timezone as obtained from
 the system.
 
-If you omit any parameter, the program will ask to enter the date and time
-string. Remember that it is supposed to be entered in the ISO format `YYYY-MM-DD
-HH:MM`. But the script is now less picky and might accept other formats.
+If you supply only a time, the script uses today's date in the input timezone
+and prints the assumed date and timezone. For example, `./transtimezone.py 09:15`
+and `./transtimezone.py -t 09:15` both use local time. To use today's date in
+Tokyo, run `./transtimezone.py 09:15 -t Asia/Tokyo`. You can also specify a
+full date and time in the format `YYYY-MM-DD HH:MM`.
 
 At the end, you will have a list of times
 
