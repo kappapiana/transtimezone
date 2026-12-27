@@ -515,12 +515,12 @@ def input_parser():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("date", type=str, nargs="?",
-                        help="The date in YYYY-MM-DD format")
+                        help="Date (YYYY-MM-DD) or time only (HH:MM) for today")
     parser.add_argument("time", type=str, nargs="?", default="00:00",
                         help="The time in HH:MM format (if not provided, \
                         defaults to 00:00)")
-    parser.add_argument("-t", "--timezone", type=str, help="Add the timezone if you know \
-                        what it is")
+    parser.add_argument("-t", "--timezone", type=str,
+                        help="Source timezone, or HH:MM alone for today in local time")
     parser.add_argument("-o", "--tozone", type=str, help="Add the timezone if you know \
                         what it is")
     input_args = parser.parse_args()
@@ -594,52 +594,41 @@ def find_from_date(args):
     '''This finds the date from which the computation is made
     '''
     
-    # Detect and use local timezone if no explicit one provided
-    tz_local = detect_local_timezone()
-    
-    # Parse timezone first (always needed for DateExtractor)
+    # With no positional date, "-t 09:30" specifies a local wall time.
+    date_input = args.date
+    source_zone = args.timezone
+    if date_input is None and re.fullmatch(r'\d{1,2}:\d{2}', source_zone or ''):
+        date_input, source_zone = source_zone, None
+
     tz = None
-    if args.timezone:
+    if source_zone:
         try:
-            tz = parseTimezone(args.timezone)
+            tz = parseTimezone(source_zone)
             print(f"Timezone is {tz}")
         except ValueError as e:
             print(f"Warning: {e}")
     
-    # Check if user provided time-only without date (e.g., just "09:00")
-    is_time_only = args.date and re.match(r'(\d{1,2}):?(\d{2})?\s*(am|pm)?$', args.date, re.IGNORECASE)
-    
-    if args.date is None:
+    clock = re.fullmatch(r'(\d{1,2})(?::?(\d{2}))?\s*(am|pm)?', date_input or '', re.IGNORECASE)
+
+    if date_input is None:
         # No date provided, use current datetime
         from_date = datetime.now().replace(second=0, microsecond=0)
         
-    elif is_time_only:
-        # Time-only input like "09:00" - parse time and use current date
-        now = datetime.now().replace(second=0, microsecond=0)
-        if args.date:
-            time_match = re.match(r'(\d{1,2}):?(\d{2})?\s*(am|pm)?$', args.date, re.IGNORECASE)
-            if time_match:
-                hour = int(time_match.group(1))
-                minute = int(time_match.group(2)) if time_match.group(2) else 0
-                
-                ampm = time_match.group(3)
-                if ampm:
-                    ampm_lower = ampm.lower()
-                    if ampm_lower == 'p' and hour != 12:
-                        hour += 12
-                    elif ampm_lower == 'a' and hour == 12:
-                        hour = 0
-                
-                if 0 <= hour <= 23:
-                    from_date = now.replace(hour=hour, minute=minute)
-                    # Create DateExtractor with timezone if provided
-                    if tz:
-                        insert_date = DateExtractor(from_date, "%Y-%m-%d %H:%M", tz)
-                        from_date = insert_date.pass_dataobject()
-                else:
-                    from_date = now
-        else:
-            from_date = now
+    elif clock:
+        hour, minute, meridiem = clock.groups()
+        hour, minute = int(hour), int(minute or 0)
+        if hour > 23 or minute > 59 or (meridiem and not 1 <= hour <= 12):
+            raise SystemExit(f"Invalid time: {date_input}")
+        if meridiem:
+            hour = hour % 12 + (12 if meridiem.lower() == 'pm' else 0)
+
+        # Localize the requested time separately: today's UTC offset can change.
+        today = datetime.now(tz).date()
+        print(f"Warning: No date supplied. Using {today} in {tz or 'local time'}.")
+        wall_time = datetime(today.year, today.month, today.day, hour, minute)
+        if tz:
+            wall_time = tz.localize(wall_time)
+        from_date = wall_time.astimezone(timezone('UTC'))
             
     else:
         # Full date input like "2023-10-28" or "2023-10-28 15:00"
