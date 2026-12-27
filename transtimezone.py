@@ -263,6 +263,7 @@ def fuzzy_timezone_match(search_text):
             'sf': ['america/los_angeles'],
             'sydney': ['australia/sydney'],
             'london': ['europe/london'],
+            'bst': ['europe/london'],
             'tokyo': ['asia/tokyo'],
             'paris': ['europe/paris'],
             'berlin': ['europe/berlin'],

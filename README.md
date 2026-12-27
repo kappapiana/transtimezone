@@ -43,6 +43,10 @@ $ ./transtimezone.py 2022-10-28 10:00 -t CET
 
 ```
 
+Both `-t` and `-o` accept `BST` as a shortcut for `Europe/London`. The date
+determines whether London uses British Summer Time or GMT. For example,
+`./transtimezone.py 2023-10-25 10:00 -t BST -o UTC` gives 09:00 UTC.
+
 If you just want to use your current one, omit the flag and avoid entering
 anything when prompted: the script will use the local timezone as obtained from
 the system.
