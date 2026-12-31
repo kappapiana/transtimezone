@@ -132,11 +132,15 @@ def zones_for_abbreviation(abbreviation, when):
     candidates = dict.fromkeys([*load_zones(), *common_timezones])
     moments = [when] + [datetime(when.year, month, 1) for month in range(1, 13)]
     return [name for name in candidates
-            if any(at(name, moment).tzname() == abbreviation for moment in moments)]
+            if any(at(name, moment).tzname().upper() == abbreviation for moment in moments)]
 
 
 def zones_for_place(text):
-    """Zones whose name matches: whole city first, then words, then any part."""
+    """Zones whose name matches: whole city first, then words, then any part.
+
+    Up to four letters can be an abbreviation we don't know, so they count only
+    if they are a whole word somewhere: PET is Peru Time, not Petersburg.
+    """
     def simplify(value):
         return " ".join(re.split(r"[\s_/-]+", value.lower())).strip()
 
@@ -144,6 +148,9 @@ def zones_for_place(text):
     if not wanted:
         return []
     compact = wanted.replace(" ", "")
+    if re.fullmatch(r"[a-z]{1,4}", wanted) and not any(
+            wanted in simplify(name).split() for name in common_timezones):
+        return []
     tests = (lambda name: simplify(name.split("/")[-1]).replace(" ", "") == compact,
              lambda name: f" {wanted}" in f" {simplify(name)}",
              lambda name: len(wanted) > 2 and wanted in simplify(name))
@@ -215,7 +222,7 @@ def find_zone(text, when):
             options[label] = group[0]
         name = names[0] if len(options) == 1 else choose(text, options)
         actual = at(name, when).tzname()
-        if actual != text.upper():
+        if actual.upper() != text.upper():
             print(f"Warning: {name} is not on {text.upper()} on {when:%Y-%m-%d}, "
                   f"using {actual} ({format_offset(at(name, when))})")
         return timezone(name)
