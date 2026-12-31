@@ -43,13 +43,17 @@ $ ./transtimezone.py 2022-10-28 10:00 -t CET
 
 ```
 
-If you just want to use your current one, omit the flag and avoid entering
-anything when prompted: the script will use the local timezone as obtained from
-the system.
+The timezone can be a name (`Europe/Rome`), a city or an abbreviation. If it can
+mean places with different times, the script asks which one you want.
 
-If you omit any parameter, the program will ask to enter the date and time
-string. Remember that it is supposed to be entered in the ISO format `YYYY-MM-DD
-HH:MM`. But the script is now less picky and might accept other formats.
+If you just want to use your current one, omit the flag: the script will use the
+local timezone as obtained from the system.
+
+If you enter only a time, like `15:00` or `3pm`, the script uses today's date in
+the timezone you are translating from, and tells you which date it is. The
+preferred format for dates is `YYYY-MM-DD HH:MM`, but others are accepted, such
+as `Oct 28, 2023 at 3pm`. Dates like `05/06/2026` are refused, because they mean
+different days in Europe and in the US.
 
 At the end, you will have a list of times
 
