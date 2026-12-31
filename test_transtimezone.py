@@ -98,10 +98,26 @@ class ZoneTests(Base):
     def test_abbreviation(self):
         for text, expected in {"BST": "Europe/London", "bst": "Europe/London",
                                "JST": "Asia/Tokyo", "EDT": "America/New_York",
-                               "CEST": "CET"}.items():
+                               "CEST": "CET", "ChST": "Pacific/Guam",
+                               "chst": "Pacific/Guam"}.items():
             with self.subTest(text):
                 self.assertEqual(self.find(text), expected)
                 self.assertNotIn("Warning", self.output.getvalue())
+
+    def test_unknown_abbreviation_is_not_part_of_a_place(self):
+        # PET is in Petersburg, ART in Khartoum, Z in Zagreb
+        for text in ("PET", "pet", "ART", "Z"):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, "Unknown timezone"):
+                self.find(text)
+        for text, expected in {"Rome": "Europe/Rome", "york": "America/New_York",
+                               "petersb": "America/Indiana/Petersburg"}.items():
+            with self.subTest(text):
+                self.assertEqual(self.find(text), expected)
+
+    def test_short_word_still_asks(self):
+        with patch("builtins.input", return_value="1"):
+            self.assertEqual(self.find("chi"), "America/Chicago")
+        self.assertIn("Asia/Ho_Chi_Minh", self.output.getvalue())
 
     def test_abbreviation_out_of_season_warns(self):
         self.assertEqual(self.find("BST", WINTER), "Europe/London")
